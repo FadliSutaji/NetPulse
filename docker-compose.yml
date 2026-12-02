@@ -33,12 +33,14 @@ services:
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in the root .env file}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
       CORS_ORIGINS: "*"
+      TERMINAL_ORIGIN: ${TERMINAL_ORIGIN:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
     ports:
       - "8000:8000"
     volumes:
       - ./backend/app:/app/app
+      - ./terminal-hosts:/etc/netpulse/terminal-hosts:ro
 
 volumes:
   timescale_data:

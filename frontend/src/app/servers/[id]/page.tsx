@@ -36,6 +36,18 @@ import {
   updateServerThresholdsApi,
 } from "@/lib/api";
 
+function getTerminalDestination(serverId: string): string | null {
+  try {
+    const destinations = JSON.parse(process.env.NEXT_PUBLIC_TERMINAL_URLS || "{}");
+    const value = destinations?.[serverId];
+    if (typeof value !== "string") return null;
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function ServerDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -46,6 +58,7 @@ export default function ServerDetailPage() {
   const [history, setHistory] = useState<MetricPoint[]>([]);
   const [alerts, setAlerts] = useState<AlertLogItem[]>([]);
   const [copied, setCopied] = useState(false);
+  const [terminalOpen, setTerminalOpen] = useState(false);
   const [simNotice, setSimNotice] = useState("");
   const [thresholdDraft, setThresholdDraft] = useState({ cpu_threshold: "85", ram_threshold: "90", disk_threshold: "90" });
   const [thresholdDirty, setThresholdDirty] = useState(false);
@@ -143,9 +156,34 @@ export default function ServerDetailPage() {
     ram: pt.ram_percent,
   }));
 
+  const terminalDestination = getTerminalDestination(server.id);
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
+  const sameOriginTerminal = new URL(apiBase, window.location.origin).origin === window.location.origin;
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Navigasi Kembali */}
+      {getAuthSession().user?.role === "admin" && (terminalDestination || sameOriginTerminal) && (
+        <section className="mb-4">
+          {terminalDestination ? (
+            <a href={terminalDestination} target="_blank" rel="noopener noreferrer"
+              className="inline-block rounded-xl bg-emerald-500 px-4 py-2 text-slate-950">
+              Terminal SSH
+            </a>
+          ) : (
+          <>
+          <button className="rounded-xl bg-emerald-500 px-4 py-2 text-slate-950"
+            aria-expanded={terminalOpen} onClick={() => setTerminalOpen(!terminalOpen)}>
+            {terminalOpen ? "Tutup Terminal" : "Terminal SSH"}
+          </button>
+          {terminalOpen && (window.location.protocol === "https:" ?
+            <iframe key={server.id} title="Terminal SSH" className="mt-2 h-[65vh] w-full rounded-xl"
+              src={`/api/v1/terminal/assets/index.html?${new URLSearchParams({server: server.id, name: server.name})}`} /> :
+            <p className="mt-2">Buka dashboard melalui HTTPS untuk login SSH.</p>)}
+          </>
+          )}
+        </section>
+      )}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <Link

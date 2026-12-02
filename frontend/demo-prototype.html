@@ -22,12 +22,34 @@
 
   <!-- APP CONTAINER -->
   <div id="app"></div>
+  <dialog id="ssh-panel" class="w-11/12 max-w-5xl rounded-xl bg-slate-950 p-4 text-white">
+    <button onclick="document.getElementById('ssh-panel').close()" class="float-right">Tutup</button>
+    <strong>Terminal SSH</strong>
+    <div id="ssh-content"></div>
+  </dialog>
 
   <script>
     // =========================================================================
     // STATE & DATA INITIALIZATION (Mendukung Login admin / admin123 + Live/Demo)
     // =========================================================================
-    const API_BASE = `http://${window.location.hostname || "localhost"}:8000/api/v1`;
+    const API_BASE = location.protocol === "https:" ? "/api/v1" : `http://${window.location.hostname || "localhost"}:8000/api/v1`;
+    function openSSH() {
+      const content = document.getElementById("ssh-content");
+      const panel = document.getElementById("ssh-panel");
+      panel.onclose = () => content.replaceChildren();
+      if (location.protocol !== "https:") {
+        content.textContent = "Buka dashboard melalui HTTPS untuk login SSH.";
+      } else {
+        const srv = state.servers.find(s => s.id === state.selectedServerId);
+        if (!srv || state.mode !== "live" || state.user?.role !== "admin") return;
+        const frame = document.createElement("iframe");
+        frame.title = "Terminal SSH";
+        frame.src = "/api/v1/terminal/assets/index.html?" + new URLSearchParams({server: srv.id, name: srv.name});
+        frame.style.cssText = "width:100%;height:65vh;border:0";
+        content.replaceChildren(frame);
+      }
+      panel.showModal();
+    }
 
     const state = {
       token: localStorage.getItem("np_token") || null,
@@ -268,6 +290,7 @@
           localStorage.setItem("np_token", state.token);
           localStorage.setItem("np_user", JSON.stringify(state.user));
           await fetchServersFromBackend();
+          selectLinkedTerminalServer();
           render();
           return;
         }
@@ -488,6 +511,11 @@
     // =========================================================================
     // RENDER UI
     // =========================================================================
+    function escapeText(value) {
+      const span = document.createElement("span");
+      span.textContent = String(value ?? "");
+      return span.innerHTML.replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+    }
     function render() {
       const root = document.getElementById("app");
 
@@ -560,7 +588,7 @@
                 ● ${state.mode === "live" ? "Live Backend API" : "Prototype Interactive Mode"}
               </span>
               <span class="hidden sm:inline-block rounded-lg border border-slate-800 bg-slate-900 px-3 py-1 text-xs text-slate-300">
-                👤 <strong>${state.user?.username}</strong> (${state.user?.role})
+                👤 <strong>${escapeText(state.user?.username)}</strong> (${escapeText(state.user?.role)})
               </span>
               <button onclick="handleLogout()" class="rounded-lg border border-slate-800 bg-slate-900 px-3 py-1 text-xs text-rose-300 hover:bg-rose-500/10">
                 Logout
@@ -632,12 +660,12 @@
                       <div class="flex items-start justify-between">
                         <div>
                           <button onclick="openServerDetail('${srv.id}')" class="text-left text-base font-bold text-white hover:text-emerald-400">
-                            ${srv.name} ↗
+                            ${escapeText(srv.name)} ↗
                           </button>
-                          <div class="font-mono text-xs text-slate-400">IP: ${srv.ip_address}</div>
+                          <div class="font-mono text-xs text-slate-400">IP: ${escapeText(srv.ip_address)}</div>
                         </div>
                         <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badgeClass}">
-                          ● ${srv.status}
+                          ● ${escapeText(srv.status)}
                         </span>
                       </div>
 
@@ -667,7 +695,7 @@
                     <div class="mt-5 flex items-center justify-between border-t border-slate-800 pt-3 text-xs text-slate-400">
                       <span>Heartbeat: ${new Date(srv.last_seen_at).toLocaleTimeString("id-ID")}</span>
                       <div class="flex gap-2">
-                        <button onclick="copyApiKey('${srv.id}')" class="rounded-lg bg-slate-800 px-2.5 py-1 font-medium text-amber-400 hover:bg-slate-700" title="${srv.api_key}">
+                        <button onclick="copyApiKey('${srv.id}')" class="rounded-lg bg-slate-800 px-2.5 py-1 font-medium text-amber-400 hover:bg-slate-700" title="${escapeText(srv.api_key)}">
                           Salin Key
                         </button>
                         <button onclick="openServerDetail('${srv.id}')" class="rounded-lg bg-slate-800 px-2.5 py-1 font-medium text-emerald-400 hover:bg-slate-700">
@@ -698,14 +726,14 @@
                 <tbody class="divide-y divide-slate-800">
                   ${state.alerts.map(a => `
                     <tr>
-                      <td class="px-4 py-3 font-mono text-slate-400">${a.triggered_at}</td>
-                      <td class="px-4 py-3 font-bold text-white">${a.alert_type}</td>
+                      <td class="px-4 py-3 font-mono text-slate-400">${escapeText(a.triggered_at)}</td>
+                      <td class="px-4 py-3 font-bold text-white">${escapeText(a.alert_type)}</td>
                       <td class="px-4 py-3">
                         <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold ${a.severity === 'CRITICAL' ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}">
-                          ${a.severity}
+                          ${escapeText(a.severity)}
                         </span>
                       </td>
-                      <td class="px-4 py-3 text-slate-300">${a.message}</td>
+                      <td class="px-4 py-3 text-slate-300">${escapeText(a.message)}</td>
                     </tr>
                   `).join("")}
                 </tbody>
@@ -742,10 +770,10 @@
                 ` : `
                   <div class="mt-4 space-y-4">
                     <div class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200">
-                      Server <strong>${state.newlyCreatedServer.name}</strong> berhasil dibuat! Masukkan <code>X-Server-Key</code> berikut ke <code>agent/config.json</code>:
+                      Server <strong>${escapeText(state.newlyCreatedServer.name)}</strong> berhasil dibuat! Masukkan <code>X-Server-Key</code> berikut ke <code>agent/config.json</code>:
                     </div>
                     <div class="rounded-xl border border-slate-700 bg-slate-950 p-3 font-mono text-xs text-emerald-400 break-all select-all cursor-pointer" onclick="fallbackCopy(state.newlyCreatedServer.api_key); state.simBanner='\u2705 API Key disalin!'; render();" title="Klik untuk menyalin">
-                      ${state.newlyCreatedServer.api_key}
+                      ${escapeText(state.newlyCreatedServer.api_key)}
                     </div>
                     <div class="flex justify-end gap-2">
                       <button onclick="fallbackCopy(state.newlyCreatedServer.api_key); state.simBanner='\u2705 API Key disalin!'; render();" class="rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-4 py-2 text-xs font-semibold text-emerald-300">📋 Salin Key</button>
@@ -774,15 +802,16 @@
                 ← Kembali ke Daftar Server
               </button>
               <div class="mt-2 flex items-center gap-3">
-                <h1 class="text-2xl font-bold text-white">${srv.name}</h1>
-                <span class="rounded bg-slate-900 border border-slate-800 px-2.5 py-0.5 font-mono text-xs text-slate-300">${srv.ip_address}</span>
+                <h1 class="text-2xl font-bold text-white">${escapeText(srv.name)}</h1>
+                <span class="rounded bg-slate-900 border border-slate-800 px-2.5 py-0.5 font-mono text-xs text-slate-300">${escapeText(srv.ip_address)}</span>
                 <span class="rounded-full px-3 py-0.5 text-xs font-bold ${
                   srv.status === 'ONLINE' ? 'bg-emerald-500/20 text-emerald-300' : srv.status === 'WARNING' ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300'
-                }">● ${srv.status}</span>
+                }">● ${escapeText(srv.status)}</span>
               </div>
             </div>
 
             <!-- Tombol Simulasi Demo Dosen -->
+            ${state.mode === "live" && state.user?.role === "admin" ? '<button onclick="openSSH()" class="rounded-xl bg-emerald-500 px-4 py-2 text-slate-950">Terminal SSH</button>' : ''}
             <div class="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-800 bg-slate-900 p-2.5">
               <span class="px-2 text-[11px] font-bold uppercase text-slate-400">Simulasi Demo Dosen:</span>
               <button onclick="triggerSimulation('${srv.id}', 'ONLINE')"
@@ -802,7 +831,7 @@
 
           ${state.simBanner ? `
             <div class="mt-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-300">
-              ${state.simBanner}
+              ${escapeText(state.simBanner)}
             </div>
           ` : ""}
 
@@ -820,7 +849,7 @@
             </div>
             <div class="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
               <div class="text-xs text-slate-400">X-SERVER-KEY (AGENT TOKEN)</div>
-              <div class="mt-2 truncate rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 font-mono text-xs text-emerald-400">${srv.api_key}</div>
+              <div class="mt-2 truncate rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 font-mono text-xs text-emerald-400">${escapeText(srv.api_key)}</div>
               <div class="mt-2 text-xs text-slate-400">Last Heartbeat: ${new Date(srv.last_seen_at).toLocaleTimeString("id-ID")}</div>
             </div>
           </div>
@@ -845,7 +874,7 @@
           </div>
 
           <!-- Log Alert Server -->
-          <h3 class="mt-8 text-base font-bold text-white">🔔 Riwayat Alert pada ${srv.name}</h3>
+          <h3 class="mt-8 text-base font-bold text-white">🔔 Riwayat Alert pada ${escapeText(srv.name)}</h3>
           <div class="mt-3 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60">
             ${srvAlerts.length === 0 ? `
               <div class="p-6 text-center text-xs text-slate-400">Belum ada insiden pada server ini. Klik tombol "Overload CPU" atau "Matikan Server" di atas untuk mendemokan alert!</div>
@@ -862,10 +891,10 @@
                 <tbody class="divide-y divide-slate-800">
                   ${srvAlerts.map(a => `
                     <tr>
-                      <td class="px-4 py-3 font-mono text-slate-400">${a.triggered_at}</td>
-                      <td class="px-4 py-3 font-bold text-white">${a.alert_type}</td>
-                      <td class="px-4 py-3"><span class="rounded-full px-2 py-0.5 text-[10px] font-bold ${a.severity === 'CRITICAL' ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}">${a.severity}</span></td>
-                      <td class="px-4 py-3 text-slate-300">${a.message}</td>
+                      <td class="px-4 py-3 font-mono text-slate-400">${escapeText(a.triggered_at)}</td>
+                      <td class="px-4 py-3 font-bold text-white">${escapeText(a.alert_type)}</td>
+                      <td class="px-4 py-3"><span class="rounded-full px-2 py-0.5 text-[10px] font-bold ${a.severity === 'CRITICAL' ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}">${escapeText(a.severity)}</span></td>
+                      <td class="px-4 py-3 text-slate-300">${escapeText(a.message)}</td>
                     </tr>
                   `).join("")}
                 </tbody>
@@ -876,9 +905,21 @@
       `;
     }
 
+    function selectLinkedTerminalServer() {
+      const id = new URLSearchParams(location.search).get("terminalServer");
+      if (state.mode === "live" && state.user?.role === "admin" &&
+          state.servers.some(server => server.id === id)) {
+        state.selectedServerId = id;
+        state.view = "detail";
+      }
+    }
+
     // Jika sudah ada session login tersimpan di browser, langsung fetch server terbaru
     if (state.token) {
-      fetchServersFromBackend().then(() => render());
+      fetchServersFromBackend().then(() => {
+        selectLinkedTerminalServer();
+        render();
+      });
     } else {
       render();
     }

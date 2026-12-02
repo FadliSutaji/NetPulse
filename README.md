@@ -1,76 +1,65 @@
-# NetPulse — Cloud Server Monitoring Service
+# NetPulse
 
-NetPulse adalah layanan pemantauan kondisi server (*server observability & monitoring*) berbasis cloud. Sistem ini dirancang untuk mengumpulkan metrik performa (*CPU, RAM, Uptime*) dari target server, menyimpannya di database time-series **TimescaleDB**, dan menyajikannya dalam bentuk dashboard interaktif dengan sistem peringatan otomatis (*Telegram & Discord*).
+NetPulse memantau CPU, RAM, dan heartbeat server. Dashboard menampilkan riwayat metrik dan peringatan. Admin dapat membuka sesi SSH melalui browser untuk mesin yang sudah dikonfigurasi.
 
-Proyek ini dibangun sebagai solusi monitoring mandiri yang ringan, mudah di-*deploy*, dan andal.
+## Arsitektur
 
----
+| Komponen | Lokasi | Tugas |
+|---|---|---|
+| Dashboard Next.js | Vercel atau server sendiri | Menampilkan metrik, mengelola server, dan membuka Terminal SSH |
+| FastAPI dan TimescaleDB | VPS pusat | Menerima telemetri, menyimpan data, dan memproses alert |
+| Agent Python | Setiap mesin yang dipantau | Mengirim metrik dan heartbeat menggunakan key per server |
+| Terminal NetPulse dan OpenSSH | VM tujuan, atau mesin yang dapat menjangkau target | Menjalankan sesi SSH setelah admin login |
 
-## 🛠️ Tech Stack
+Agent Ubuntu dan Windows dapat mengirim telemetri melalui HTTPS meskipun berada di jaringan berbeda. Untuk akses terminal mandiri, setiap VM dapat menjalankan layanan Terminal dan Cloudflare Tunnel dengan hostname sendiri. VPS pusat tetap menerima telemetri meski VM lokal mati.
 
-- **Agent:** Python 3.10+ (`psutil`, `httpx`) — Ringan, periodik 10 detik.
-- **Backend API:** FastAPI (Async), SQLAlchemy 2.0 (Asyncpg), Pydantic v2.
-- **Database:** PostgreSQL 16 dengan ekstensi **TimescaleDB** (Hypertable time-series).
-- **Dashboard:** Next.js / React, Tailwind CSS, Recharts.
-- **Alert Channels:** Telegram Bot API & Discord Webhook.
-- **Deployment:** Docker & Docker Compose.
+## Menjalankan backend
 
----
+Siapkan Docker dengan plugin Compose. Dari root repo, salin konfigurasi contoh bila `.env` belum ada.
 
-## 📁 Struktur Monorepo
+~~~bash
+test -f .env || (umask 077; cp backend/.env.example .env)
+openssl rand -hex 32
+~~~
 
-```text
-netpulse/
-├── agent/            # Monitoring agent yang dipasang di server target
-├── backend/          # FastAPI Ingestion & Core API
-├── frontend/         # Web Dashboard (Next.js / React)
-├── docker-compose.yml# Orkestrasi backend & TimescaleDB
-├── spec.md           # Spesifikasi teknis & pembagian tugas tim
-└── README.md
-```
+Masukkan hasil acak ke `SECRET_KEY`, isi `BOOTSTRAP_ADMIN_PASSWORD` dengan password baru minimal 12 karakter, dan atur kredensial PostgreSQL. Pada deployment lama, pertahankan pengaturan database dan volume yang sudah digunakan. Isi `TELEGRAM_BOT_TOKEN` dan `TELEGRAM_CHAT_ID` jika ingin mengaktifkan alert Telegram.
 
----
-
-## 🚀 Panduan Menjalankan Sistem (Local Development)
-
-### 1. Prasyarat
-- [Docker](https://www.docker.com/) & Docker Compose
-- Python 3.10+ (untuk menjalankan agent atau backend secara lokal)
-
-### 2. Menjalankan Database & Backend dengan Docker Compose
-```bash
-# Masuk ke direktori proyek
-cd netpulse
-
-# Salin berkas env contoh
-cp backend/.env.example .env
-# Isi SECRET_KEY acak dan BOOTSTRAP_ADMIN_PASSWORD sebelum menjalankan Compose
-
-# Jalankan database TimescaleDB dan Backend API
+~~~bash
 docker compose up -d --build
-```
-Setelah aktif:
-- Backend Swagger API Docs: `http://localhost:8000/docs`
-- TimescaleDB port: `5432`
+curl -fsS http://127.0.0.1:8000/
+~~~
 
-### 3. Menjalankan Monitoring Agent
-```bash
-cd agent
-pip install -r requirements.txt
-cp config.json.example config.json
+API tersedia di port 8000, dengan dokumentasi di `/docs`. Untuk akses lintas jaringan, sediakan HTTPS menuju API. Batasi akses jaringan ke PostgreSQL dan port backend langsung pada VPS.
 
-# Sesuaikan API URL dan Server Key di config.json
-python agent.py
-```
+## Menjalankan dashboard lokal
 
----
+~~~bash
+cd frontend
+npm ci
+npm run dev
+~~~
 
-## 👥 Tim Pengembang
+Buka `http://localhost:3000` jika API berjalan di mesin yang sama. Untuk API lain, isi `NEXT_PUBLIC_API_URL` di `frontend/.env.local`. Login dengan akun backend. Akun hasil registrasi mendapat role viewer. Prototipe Node tersedia lewat `npm run demo`. Perubahan dalam mode demo hanya berlaku untuk data simulasi.
 
-- **Fadli Sutaji Muidita** — Project Lead & Core Backend (`feature/backend-core`)
-- **Haikal** — Monitoring Agent & Telemetry Ingestion (`feature/agent-ingest`)
-- **Reihan** — Frontend Dashboard & Alert Notifier (`feature/dashboard-alerts`)
+## Deploy dashboard ke Vercel
 
-Silakan lihat berkas **[`spec.md`](spec.md)** untuk detail pembagian tugas, kontrak API, dan arsitektur database.
+1. Hubungkan repo GitHub ke Vercel dan pilih branch produksi, biasanya `main`. Pertahankan **Root Directory** di `./`. Konfigurasi `vercel.json` menunjuk service Next.js ke `frontend/`.
+2. Di **Settings → Environment Variables**, set `NEXT_PUBLIC_API_URL` ke alamat HTTPS API VPS, misalnya `https://api.example.com/api/v1`. Pilih **Config** untuk variabel publik.
+3. Jika tiap VM punya halaman Terminal sendiri, tambahkan `NEXT_PUBLIC_TERMINAL_URLS` dengan JSON yang memetakan UUID kartu pusat ke URL Terminal. Lihat [contoh dan langkah setup](docs/terminal-ssh.md).
+4. Push perubahan ke branch produksi untuk memicu build jika integrasi Git aktif. Jika yang berubah hanya environment variable, redeploy dari Vercel. Setelah deployment **Ready**, cek login, daftar server, dan heartbeat.
 
-Lihat [konfigurasi keamanan dan migrasi](SECURITY_SETUP.md).
+## Daftarkan server dan jalankan agent
+
+Login sebagai admin, pilih **Tambah Server**, dan salin server key ke `agent/config.json` milik mesin tersebut. Gunakan URL API pusat dengan path `/api/v1/ingest`. Agent di VPS pusat dapat memakai `http://127.0.0.1:8000/api/v1/ingest`. Panduan [Ubuntu dan Windows](agent/README.md) mencakup cara membuat environment Python dan memverifikasi heartbeat.
+
+## Terminal SSH
+
+Buka detail mesin sebagai admin dan pilih **Terminal SSH**. Pada konfigurasi per VM, tombol membuka halaman HTTPS VM itu di tab baru. Login di halaman tersebut, lalu gunakan kredensial akun SSH mesin tujuan. Setiap layanan Terminal perlu origin HTTPS yang sesuai, host key tepercaya, dan akses ke port SSH target. Gunakan [panduan Terminal SSH](docs/terminal-ssh.md) untuk memasang backend yang melayani terminal dan menautkan kartu Vercel. Simpan token, password, dan server key di konfigurasi privat. Lihat juga [konfigurasi keamanan](SECURITY_SETUP.md).
+
+## Tim pengembang
+
+- **Fadli Sutaji Muidita** — Project Lead & Core Backend
+- **Haikal** — Monitoring Agent & Telemetry Ingestion
+- **Reihan** — Frontend Dashboard & Alert Notifier
+
+Lihat [spesifikasi proyek](spec.md) untuk konteks desain awal.

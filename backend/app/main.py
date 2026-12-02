@@ -13,6 +13,7 @@ from app.routers.auth import router as auth_router
 from app.routers.ingest import router as ingest_router
 from app.routers.metrics import router as metrics_router
 from app.routers.servers import router as servers_router
+from app.routers.terminal import router as terminal_router
 from app.services.alert_worker import alert_background_loop
 
 
@@ -91,6 +92,7 @@ app.add_middleware(
 api_v1 = settings.API_V1_STR
 app.include_router(auth_router, prefix=api_v1)
 app.include_router(servers_router, prefix=api_v1)
+app.include_router(terminal_router, prefix=api_v1)
 app.include_router(ingest_router, prefix=api_v1)
 app.include_router(metrics_router, prefix=api_v1)
 app.include_router(alerts_router, prefix=api_v1)

@@ -1,31 +1,41 @@
-# NetPulse Monitoring Agent
+# Agent NetPulse
 
-Agen monitoring ringan berbasis Python untuk server target (Linux / Ubuntu / Debian).
+Agent Python mengirim CPU, RAM, dan heartbeat ke backend NetPulse. Jalankan satu agent per mesin, dengan server key dari kartu yang didaftarkan untuk mesin itu.
 
-## Cara Menjalankan
+## Ubuntu
 
-1. **Install Dependensi:**
-   ```bash
-   pip install -r requirements.txt
-   ```
+Jalankan dari direktori `agent/`.
 
-2. **Buat Konfigurasi:**
-   Salin `config.json.example` menjadi `config.json`:
-   ```bash
-   cp config.json.example config.json
-   ```
+~~~bash
+python3 -m venv venv
+./venv/bin/python -m pip install -r requirements.txt
+test -f config.json || (umask 077; cp config.json.example config.json)
+~~~
 
-3. **Isi `server_key`:**
-   Dapatkan `server_key` dari Dashboard Web NetPulse setelah mendaftarkan server, lalu masukkan ke dalam `config.json`:
-   ```json
-   {
-     "api_url": "http://<IP_BACKEND>:8000/api/v1/ingest",
-     "server_key": "np_sec_xxxxxxxxxxxxxxxxxxxxxx",
-     "interval_seconds": 10
-   }
-   ```
+## Windows Server
 
-4. **Jalankan Agen:**
-   ```bash
-   python3 agent.py
-   ```
+Jalankan dari PowerShell di direktori `agent/` setelah Python tersedia.
+
+~~~powershell
+py -3 -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+if (-not (Test-Path config.json)) { Copy-Item config.json.example config.json }
+~~~
+
+## Konfigurasi dan tes
+
+Edit `config.json` dengan URL API pusat dan key dari dashboard.
+
+~~~json
+{
+  "api_url": "https://api.example.com/api/v1/ingest",
+  "server_key": "ISI_DENGAN_SERVER_KEY",
+  "interval_seconds": 10
+}
+~~~
+
+Jika agent dan backend berjalan pada host Linux yang sama dengan API di port 8000, gunakan `http://127.0.0.1:8000/api/v1/ingest`.
+
+Dari direktori `agent/`, jalankan `./venv/bin/python agent.py` di Ubuntu atau `.\venv\Scripts\python.exe agent.py` di Windows. Pastikan log menampilkan `200 OK` dan heartbeat kartu server terus maju. Tekan **Ctrl+C** untuk menghentikan tes di terminal.
+
+Lihat [arsitektur dan deployment NetPulse](../README.md).

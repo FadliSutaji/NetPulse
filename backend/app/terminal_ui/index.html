@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Terminal SSH NetPulse</title>
+  <link rel="stylesheet" href="xterm.css"><link rel="stylesheet" href="terminal.css">
+  <script defer src="xterm.js"></script><script defer src="addon-fit.js"></script><script defer src="terminal.js"></script>
+</head>
+<body>
+  <form id="login">
+    <label>Username Ubuntu<input id="username" required autocomplete="off"></label>
+    <label>Password Ubuntu<input id="password" type="password" required autocomplete="off"></label>
+    <button id="connect">Hubungkan</button>
+  </form>
+  <p role="status" id="status"></p><button type="button" hidden id="disconnect">Putuskan</button>
+  <div id="screen"></div>
+</body>
+</html>
