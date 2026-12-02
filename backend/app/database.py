@@ -1,6 +1,6 @@
 import logging
 from typing import AsyncGenerator
-from sqlalchemy import text
+from sqlalchemy import text, inspect
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import declarative_base
 
@@ -58,3 +58,40 @@ async def init_timescaledb():
             logger.info("Hypertable 'server_metrics' verified/created.")
         except Exception as e:
             logger.warning(f"TimescaleDB hypertable initialization note: {e}")
+
+
+async def migrate_additive_columns():
+    """Add new nullable metric columns and per-server thresholds to old databases."""
+    additions = {
+        "servers": {
+            "cpu_threshold": "FLOAT NOT NULL DEFAULT 85.0",
+            "ram_threshold": "FLOAT NOT NULL DEFAULT 90.0",
+            "disk_threshold": "FLOAT NOT NULL DEFAULT 90.0",
+        },
+        "server_metrics": {
+            "disk_percent": "FLOAT",
+            "disk_used_bytes": "BIGINT",
+            "disk_total_bytes": "BIGINT",
+            "disk_read_bytes_per_sec": "FLOAT",
+            "disk_write_bytes_per_sec": "FLOAT",
+            "network_sent_bytes_per_sec": "FLOAT",
+            "network_recv_bytes_per_sec": "FLOAT",
+            "uptime_seconds": "FLOAT",
+            "load_1m": "FLOAT",
+            "load_5m": "FLOAT",
+            "load_15m": "FLOAT",
+        },
+    }
+    async with engine.begin() as conn:
+        for table_name, columns in additions.items():
+            present = await conn.run_sync(
+                lambda sync_conn, name=table_name: {
+                    col["name"] for col in inspect(sync_conn).get_columns(name)
+                }
+            )
+            for column_name, sql_type in columns.items():
+                if column_name not in present:
+                    await conn.execute(text(
+                        f'ALTER TABLE "{table_name}" ADD COLUMN "{column_name}" {sql_type}'
+                    ))
+                    logger.info("Added database column %s.%s", table_name, column_name)

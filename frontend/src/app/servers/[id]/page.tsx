@@ -33,6 +33,7 @@ import {
   getAuthSession,
   MetricPoint,
   ServerItem,
+  updateServerThresholdsApi,
 } from "@/lib/api";
 
 export default function ServerDetailPage() {
@@ -46,6 +47,10 @@ export default function ServerDetailPage() {
   const [alerts, setAlerts] = useState<AlertLogItem[]>([]);
   const [copied, setCopied] = useState(false);
   const [simNotice, setSimNotice] = useState("");
+  const [thresholdDraft, setThresholdDraft] = useState({ cpu_threshold: "85", ram_threshold: "90", disk_threshold: "90" });
+  const [thresholdDirty, setThresholdDirty] = useState(false);
+  const [thresholdSaving, setThresholdSaving] = useState(false);
+  const [thresholdMessage, setThresholdMessage] = useState("");
 
   const [error, setError] = useState("");
 
@@ -55,6 +60,9 @@ export default function ServerDetailPage() {
     const allServers = await fetchServers();
     const found = allServers.find((s) => s.id === serverId) || null;
     setServer(found);
+    if (found && !thresholdDirty) {
+      setThresholdDraft({ cpu_threshold: String(found.cpu_threshold), ram_threshold: String(found.ram_threshold), disk_threshold: String(found.disk_threshold) });
+    }
 
     const { latest: latestPt, history: histSeries } =
       await fetchServerMetrics(serverId);
@@ -66,7 +74,7 @@ export default function ServerDetailPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal memuat data");
     }
-  }, [serverId]);
+  }, [serverId, thresholdDirty]);
 
   useEffect(() => {
     const { token } = getAuthSession();
@@ -85,6 +93,26 @@ export default function ServerDetailPage() {
     navigator.clipboard.writeText(server.api_key);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const saveThresholds = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setThresholdSaving(true);
+    setThresholdMessage("");
+    try {
+      const updated = await updateServerThresholdsApi(serverId, {
+        cpu_threshold: Number(thresholdDraft.cpu_threshold),
+        ram_threshold: Number(thresholdDraft.ram_threshold),
+        disk_threshold: Number(thresholdDraft.disk_threshold),
+      });
+      setServer(updated);
+      setThresholdDirty(false);
+      setThresholdMessage("Threshold berhasil disimpan.");
+    } catch (err) {
+      setThresholdMessage(err instanceof Error ? err.message : "Gagal menyimpan threshold.");
+    } finally {
+      setThresholdSaving(false);
+    }
   };
 
   if (!server) {
@@ -176,7 +204,7 @@ export default function ServerDetailPage() {
             {cpuVal.toFixed(1)}%
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            Logical Cores: {latest?.cpu_cores || 4} vCPU (Threshold: 85%)
+            Logical Cores: {latest?.cpu_cores || 4} vCPU (Threshold: {server.cpu_threshold}%)
           </p>
         </div>
 
@@ -189,7 +217,7 @@ export default function ServerDetailPage() {
             {ramVal.toFixed(1)}%
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            Terpakai: {ramUsedGb} GB dari {ramTotalGb} GB (Threshold: 90%)
+            Terpakai: {ramUsedGb} GB dari {ramTotalGb} GB (Threshold: {server.ram_threshold}%)
           </p>
         </div>
 
@@ -224,6 +252,44 @@ export default function ServerDetailPage() {
           </p>
         </div>
       </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+          <p className="text-xs text-slate-400">ROOT DISK</p>
+          <p className="mt-2 font-mono text-2xl font-bold text-white">{latest?.disk_percent?.toFixed(1) ?? "—"}{latest?.disk_percent != null ? "%" : ""}</p>
+          <p className="mt-1 text-xs text-slate-400">Batas alert: {server.disk_threshold}%</p>
+        </div>
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+          <p className="text-xs text-slate-400">DISK I/O</p>
+          <p className="mt-2 text-xs text-slate-200">Baca: {((latest?.disk_read_bytes_per_sec ?? 0) / 1024 ** 2).toFixed(2)} MB/s</p>
+          <p className="mt-1 text-xs text-slate-200">Tulis: {((latest?.disk_write_bytes_per_sec ?? 0) / 1024 ** 2).toFixed(2)} MB/s</p>
+        </div>
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+          <p className="text-xs text-slate-400">NETWORK BANDWIDTH</p>
+          <p className="mt-2 text-xs text-slate-200">Kirim: {((latest?.network_sent_bytes_per_sec ?? 0) / 1024 ** 2).toFixed(2)} MB/s</p>
+          <p className="mt-1 text-xs text-slate-200">Terima: {((latest?.network_recv_bytes_per_sec ?? 0) / 1024 ** 2).toFixed(2)} MB/s</p>
+        </div>
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+          <p className="text-xs text-slate-400">LOAD / UPTIME</p>
+          <p className="mt-2 text-xs text-slate-200">Load 1 / 5 / 15m: {latest?.load_1m?.toFixed(2) ?? "—"} / {latest?.load_5m?.toFixed(2) ?? "—"} / {latest?.load_15m?.toFixed(2) ?? "—"}</p>
+          <p className="mt-1 text-xs text-slate-200">Uptime: {latest?.uptime_seconds != null ? `${Math.floor(latest.uptime_seconds / 86400)} hari` : "—"}</p>
+        </div>
+      </div>
+
+      <form onSubmit={saveThresholds} className="mt-6 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+        <div className="flex flex-wrap items-end gap-4">
+          {(["cpu_threshold", "ram_threshold", "disk_threshold"] as const).map((field) => (
+            <label key={field} className="text-xs text-slate-300">
+              {field.replace("_threshold", "").toUpperCase()} threshold (%)
+              <input type="number" min="1" max="100" step="0.5" required value={thresholdDraft[field]} disabled={getAuthSession().user?.role !== "admin"}
+                onChange={(e) => { setThresholdDirty(true); setThresholdMessage(""); setThresholdDraft((old) => ({ ...old, [field]: e.target.value })); }}
+                className="mt-1 block w-28 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white disabled:opacity-50" />
+            </label>
+          ))}
+          {getAuthSession().user?.role === "admin" && <button disabled={thresholdSaving} className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 disabled:opacity-50">{thresholdSaving ? "Menyimpan…" : "Simpan Threshold"}</button>}
+          {thresholdMessage && <span className="text-xs text-emerald-300">{thresholdMessage}</span>}
+        </div>
+      </form>
 
       {/* 2 Grafik Garis Real-Time (CPU & RAM) */}
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">

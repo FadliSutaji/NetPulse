@@ -184,7 +184,7 @@ export default function DashboardPage() {
             <AlertTriangle className="h-5 w-5 text-amber-400" />
           </div>
           <p className="mt-3 text-3xl font-bold text-amber-400">{warningCount}</p>
-          <p className="mt-1 text-xs text-amber-300/70">CPU &gt; 85% atau RAM &gt; 90%</p>
+          <p className="mt-1 text-xs text-amber-300/70">Threshold dapat diatur per server</p>
         </div>
 
         <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-5">
@@ -279,7 +279,7 @@ export default function DashboardPage() {
                         <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-800">
                           <div
                             className={`h-full rounded-full transition-all duration-500 ${
-                              cpu >= 85
+                            cpu >= srv.cpu_threshold
                                 ? "bg-rose-500"
                                 : cpu >= 70
                                 ? "bg-amber-400"
@@ -303,7 +303,7 @@ export default function DashboardPage() {
                         <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-800">
                           <div
                             className={`h-full rounded-full transition-all duration-500 ${
-                              ram >= 90
+                            ram >= srv.ram_threshold
                                 ? "bg-rose-500"
                                 : ram >= 75
                                 ? "bg-amber-400"
@@ -385,6 +385,8 @@ export default function DashboardPage() {
                           className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                             item.severity === "CRITICAL"
                               ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                              : item.severity === "RESOLVED"
+                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                               : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
                           }`}
                         >

@@ -6,7 +6,7 @@ from sqlalchemy import select
 
 from app.config import settings
 from app.core.security import get_password_hash, verify_password
-from app.database import AsyncSessionLocal, Base, engine, init_timescaledb
+from app.database import AsyncSessionLocal, Base, engine, init_timescaledb, migrate_additive_columns
 from app.models.user import User
 from app.routers.alerts import router as alerts_router
 from app.routers.auth import router as auth_router
@@ -49,6 +49,8 @@ async def lifespan(app: FastAPI):
     # 1. Buat tabel database relasional
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+
+    await migrate_additive_columns()
 
     # 2. Inisialisasi ekstensi TimescaleDB & Hypertable
     await init_timescaledb()

@@ -19,6 +19,17 @@ logging.basicConfig(
     datefmt="%Y-%m-%d %H:%M:%S",
 )
 logger = logging.getLogger("NetPulseAgent")
+_previous_io: dict[str, tuple[int, int, float]] = {}
+
+
+def _counter_rates(name: str, read_total: int, write_total: int, now: float) -> tuple[float, float]:
+    previous = _previous_io.get(name)
+    _previous_io[name] = (read_total, write_total, now)
+    if previous is None:
+        return 0.0, 0.0
+    old_read, old_write, old_time = previous
+    elapsed = max(now - old_time, 0.001)
+    return max(0, read_total - old_read) / elapsed, max(0, write_total - old_write) / elapsed
 
 
 def load_config(config_path: str = "config.json") -> dict:
@@ -32,13 +43,37 @@ def load_config(config_path: str = "config.json") -> dict:
 
 
 def collect_metrics() -> dict:
-    """Mengambil metrik sistem Core (CPU & RAM)."""
+    """Collect CPU, memory, disk, I/O, network, uptime, and load metrics."""
     cpu_percent = psutil.cpu_percent(interval=1)
     cpu_cores = psutil.cpu_count(logical=True) or 1
     mem = psutil.virtual_memory()
+    disk = psutil.disk_usage("/")
+    now = time.monotonic()
+
+    disk_io = psutil.disk_io_counters()
+    if disk_io:
+        disk_read_rate, disk_write_rate = _counter_rates(
+            "disk", disk_io.read_bytes, disk_io.write_bytes, now
+        )
+    else:
+        disk_read_rate, disk_write_rate = 0.0, 0.0
+
+    network_io = psutil.net_io_counters()
+    if network_io:
+        network_sent_rate, network_recv_rate = _counter_rates(
+            "network", network_io.bytes_sent, network_io.bytes_recv, now
+        )
+    else:
+        network_sent_rate, network_recv_rate = 0.0, 0.0
+
+    try:
+        load_average = psutil.getloadavg()
+    except (AttributeError, OSError):
+        load_average = (0.0, 0.0, 0.0)
 
     return {
-        "timestamp": int(time.time()),
+        # Keep sub-second precision so two agents cannot collide on the time PK as easily.
+        "timestamp": time.time(),
         "metrics": {
             "cpu": {
                 "percent": float(cpu_percent),
@@ -48,6 +83,25 @@ def collect_metrics() -> dict:
                 "percent": float(mem.percent),
                 "used_bytes": int(mem.used),
                 "total_bytes": int(mem.total),
+            },
+            "disk": {
+                "percent": float(disk.percent),
+                "used_bytes": int(disk.used),
+                "total_bytes": int(disk.total),
+            },
+            "disk_io": {
+                "read_bytes_per_sec": disk_read_rate,
+                "write_bytes_per_sec": disk_write_rate,
+            },
+            "network": {
+                "sent_bytes_per_sec": network_sent_rate,
+                "recv_bytes_per_sec": network_recv_rate,
+            },
+            "uptime_seconds": max(0.0, time.time() - psutil.boot_time()),
+            "load_average": {
+                "one_minute": float(load_average[0]),
+                "five_minutes": float(load_average[1]),
+                "fifteen_minutes": float(load_average[2]),
             },
         },
     }
@@ -64,6 +118,7 @@ def send_telemetry(client: httpx.Client, url: str, key: str, payload: dict) -> b
             logger.info(
                 f"Telemetri terkirim! CPU: {payload['metrics']['cpu']['percent']}% | "
                 f"RAM: {payload['metrics']['memory']['percent']}%"
+                f" | Disk: {payload['metrics'].get('disk', {}).get('percent', 0)}%"
             )
             return True
         else:

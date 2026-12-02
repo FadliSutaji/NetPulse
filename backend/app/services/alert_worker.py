@@ -47,7 +47,34 @@ async def run_alert_check_cycle():
             db.add(alert_entry)
             await notify_all(msg)
 
-        if offline_servers:
+        # Resolve each outstanding down alert when a heartbeat returns.
+        query_recovered = (
+            select(Server)
+            .where(Server.status.in_(["ONLINE", "WARNING"]))
+        )
+        recovered_result = await db.execute(query_recovered)
+        recovered_servers = recovered_result.scalars().all()
+        for srv in recovered_servers:
+            result = await db.execute(
+                select(AlertLog)
+                .where(AlertLog.server_id == srv.id,
+                       AlertLog.alert_type == "SERVER_DOWN",
+                       AlertLog.severity != "RESOLVED")
+            )
+            open_alerts = result.scalars().all()
+            for alert in open_alerts:
+                alert.severity = "RESOLVED"
+                alert.resolved_at = now
+            if open_alerts:
+                msg = (
+                    f"✅ *[RECOVERED] SERVER ONLINE*\n\n"
+                    f"• *Server:* `{srv.name}`\n"
+                    f"• *IP:* `{srv.ip_address or 'N/A'}`\n"
+                    f"• *Waktu:* `{wib_time}`"
+                )
+                await notify_all(msg)
+
+        if offline_servers or recovered_servers:
             await db.commit()
 
 

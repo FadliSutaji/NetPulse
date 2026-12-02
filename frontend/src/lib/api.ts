@@ -1,6 +1,6 @@
 export interface User { id: string; username: string; email: string; role: string; is_active: boolean }
-export interface ServerItem { id: string; name: string; ip_address: string | null; status: "ONLINE" | "WARNING" | "OFFLINE"; api_key?: string; last_seen_at: string | null; created_at: string }
-export interface MetricPoint { time: string; cpu_percent: number; cpu_cores: number; ram_percent: number; ram_used_bytes: number; ram_total_bytes: number }
+export interface ServerItem { id: string; name: string; ip_address: string | null; status: "ONLINE" | "WARNING" | "OFFLINE"; api_key?: string; cpu_threshold: number; ram_threshold: number; disk_threshold: number; last_seen_at: string | null; created_at: string }
+export interface MetricPoint { time: string; cpu_percent: number; cpu_cores: number; ram_percent: number; ram_used_bytes: number; ram_total_bytes: number; disk_percent?: number | null; disk_used_bytes?: number | null; disk_total_bytes?: number | null; disk_read_bytes_per_sec?: number | null; disk_write_bytes_per_sec?: number | null; network_sent_bytes_per_sec?: number | null; network_recv_bytes_per_sec?: number | null; uptime_seconds?: number | null; load_1m?: number | null; load_5m?: number | null; load_15m?: number | null }
 export interface AlertLogItem { id: number; server_id: string; alert_type: string; severity: string; message: string; triggered_at: string; resolved_at: string | null }
 
 export function logoutUser() {
@@ -49,6 +49,7 @@ export async function loginApi(username: string, password: string) {
 export const registerApi = (username: string, email: string, password: string) => request<User>("/auth/register", { method: "POST", body: JSON.stringify({ username, email, password }) });
 export const fetchServers = () => request<ServerItem[]>("/servers");
 export const createServerApi = (name: string, ip_address: string) => request<ServerItem>("/servers", { method: "POST", body: JSON.stringify({ name, ip_address: ip_address || null }) });
+export const updateServerThresholdsApi = (id: string, thresholds: { cpu_threshold: number; ram_threshold: number; disk_threshold: number }) => request<ServerItem>(`/servers/${encodeURIComponent(id)}/thresholds`, { method: "PATCH", body: JSON.stringify(thresholds) });
 export const deleteServerApi = (id: string) => request<void>(`/servers/${encodeURIComponent(id)}`, { method: "DELETE" });
 export const fetchAlertLogs = (id?: string) => request<AlertLogItem[]>(`/alerts/logs${id ? `?server_id=${encodeURIComponent(id)}` : ""}`);
 export async function fetchServerMetrics(id: string) {
