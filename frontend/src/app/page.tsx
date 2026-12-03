@@ -17,10 +17,10 @@ export default function HomePage() {
   }, [router]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950">
-      <div className="flex items-center gap-3 text-slate-400">
-        <div className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
-        <span className="text-sm">Memuat NetPulse Dashboard...</span>
+    <div className="flex min-h-dvh items-center justify-center bg-np-cream text-np-ink">
+      <div className="flex items-center gap-3 text-np-muted">
+        <div className="h-5 w-5 animate-spin rounded-full border-2 border-np-ink border-t-transparent" />
+        <span className="text-sm font-medium">Memuat NetPulse Dashboard...</span>
       </div>
     </div>
   );
