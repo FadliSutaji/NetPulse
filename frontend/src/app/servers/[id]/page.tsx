@@ -25,11 +25,13 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import ServerOnboardingPanel from "@/components/ServerOnboardingPanel";
 import {
   AlertLogItem,
   fetchAlertLogs,
   fetchServerMetrics,
   fetchServers,
+  getApiBaseUrl,
   getAuthSession,
   MetricPoint,
   ServerItem,
@@ -59,6 +61,7 @@ export default function ServerDetailPage() {
   const [alerts, setAlerts] = useState<AlertLogItem[]>([]);
   const [copied, setCopied] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(false);
+  const [onboardOpen, setOnboardOpen] = useState(false);
   const [simNotice, setSimNotice] = useState("");
   const [thresholdDraft, setThresholdDraft] = useState({ cpu_threshold: "85", ram_threshold: "90", disk_threshold: "90" });
   const [thresholdDirty, setThresholdDirty] = useState(false);
@@ -157,30 +160,56 @@ export default function ServerDetailPage() {
   }));
 
   const terminalDestination = getTerminalDestination(server.id);
-  const apiBase = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
+  const apiBase = getApiBaseUrl();
   const sameOriginTerminal = new URL(apiBase, window.location.origin).origin === window.location.origin;
+  const isAdmin = getAuthSession().user?.role === "admin";
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      {/* Navigasi Kembali */}
-      {getAuthSession().user?.role === "admin" && (terminalDestination || sameOriginTerminal) && (
-        <section className="mb-4">
-          {terminalDestination ? (
-            <a href={terminalDestination} target="_blank" rel="noopener noreferrer"
-              className="inline-block rounded-xl bg-emerald-500 px-4 py-2 text-slate-950">
-              Terminal SSH
-            </a>
-          ) : (
-          <>
-          <button className="rounded-xl bg-emerald-500 px-4 py-2 text-slate-950"
-            aria-expanded={terminalOpen} onClick={() => setTerminalOpen(!terminalOpen)}>
-            {terminalOpen ? "Tutup Terminal" : "Terminal SSH"}
-          </button>
-          {terminalOpen && (window.location.protocol === "https:" ?
-            <iframe key={server.id} title="Terminal SSH" className="mt-2 h-[65vh] w-full rounded-xl"
-              src={`/api/v1/terminal/assets/index.html?${new URLSearchParams({server: server.id, name: server.name})}`} /> :
-            <p className="mt-2">Buka dashboard melalui HTTPS untuk login SSH.</p>)}
-          </>
+      {/* Kontrol Admin: Terminal SSH & Pemasangan VM */}
+      {isAdmin && (
+        <section className="mb-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {(terminalDestination || sameOriginTerminal) && (
+              terminalDestination ? (
+                <a href={terminalDestination} target="_blank" rel="noopener noreferrer"
+                  className="inline-block rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950">
+                  Terminal SSH
+                </a>
+              ) : (
+                <button className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950"
+                  aria-expanded={terminalOpen} onClick={() => setTerminalOpen(!terminalOpen)}>
+                  {terminalOpen ? "Tutup Terminal" : "Terminal SSH"}
+                </button>
+              )
+            )}
+            <button
+              type="button"
+              aria-expanded={onboardOpen}
+              onClick={() => setOnboardOpen(!onboardOpen)}
+              className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800 transition"
+            >
+              {onboardOpen ? "Tutup Panel Pemasangan" : "Pasang / Hubungkan Ulang VM"}
+            </button>
+          </div>
+
+          {!terminalDestination && sameOriginTerminal && terminalOpen && (
+            window.location.protocol === "https:" ? (
+              <iframe key={server.id} title="Terminal SSH" className="mt-2 h-[65vh] w-full rounded-xl"
+                src={`/api/v1/terminal/assets/index.html?${new URLSearchParams({server: server.id, name: server.name})}`} />
+            ) : (
+              <p className="mt-2 text-xs text-slate-300">Buka dashboard melalui HTTPS untuk login SSH.</p>
+            )
+          )}
+
+          {onboardOpen && (
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+              <ServerOnboardingPanel
+                existingServer={server}
+                onCompleted={loadDetail}
+                onClose={() => setOnboardOpen(false)}
+              />
+            </div>
           )}
         </section>
       )}
@@ -197,6 +226,16 @@ export default function ServerDetailPage() {
             <h1 className="text-2xl font-bold text-white">{server.name}</h1>
             <span className="rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1 font-mono text-xs text-slate-300">
               {server.ip_address}
+            </span>
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                server.ssh_host_pinned
+                  ? "border-sky-500/40 bg-sky-500/10 text-sky-300"
+                  : "border-slate-700 bg-slate-900 text-slate-400"
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {server.ssh_host_pinned ? "SSH Terdaftar" : "SSH Belum Dipin"}
             </span>
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-xs font-bold ${

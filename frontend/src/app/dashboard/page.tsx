@@ -7,8 +7,6 @@ import {
   Activity,
   AlertTriangle,
   Bell,
-  Check,
-  Copy,
   Cpu,
   HardDrive,
   Plus,
@@ -20,9 +18,9 @@ import {
   X,
   ArrowUpRight,
 } from "lucide-react";
+import ServerOnboardingPanel from "@/components/ServerOnboardingPanel";
 import {
   AlertLogItem,
-  createServerApi,
   deleteServerApi,
   fetchAlertLogs,
   fetchServerMetrics,
@@ -41,10 +39,6 @@ export default function DashboardPage() {
 
   // Modal Tambah Server
   const [isAddOpen, setIsAddOpen] = useState(false);
-  const [newServerName, setNewServerName] = useState("");
-  const [newServerIp, setNewServerIp] = useState("");
-  const [createdServer, setCreatedServer] = useState<ServerItem | null>(null);
-  const [copiedKey, setCopiedKey] = useState(false);
 
   const [error, setError] = useState("");
 
@@ -82,33 +76,12 @@ export default function DashboardPage() {
     return () => clearInterval(timer);
   }, [router, loadDashboardData]);
 
-  const handleCreateServer = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newServerName.trim()) return;
-    try {
-    const created = await createServerApi(
-      newServerName.trim(),
-      newServerIp.trim()
-    );
-    setCreatedServer(created);
-    setNewServerName("");
-    setNewServerIp("");
-    await loadDashboardData();
-    } catch (err) { setError(err instanceof Error ? err.message : "Operasi gagal"); }
-  };
-
   const handleDeleteServer = async (id: string, name: string) => {
     if (!confirm(`Hapus server "${name}" dari pemantauan NetPulse?`)) return;
     try {
     await deleteServerApi(id);
     await loadDashboardData();
     } catch (err) { setError(err instanceof Error ? err.message : "Operasi gagal"); }
-  };
-
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedKey(true);
-    setTimeout(() => setCopiedKey(false), 2000);
   };
 
   const onlineCount = servers.filter((s) => s.status === "ONLINE").length;
@@ -140,11 +113,8 @@ export default function DashboardPage() {
 
           <button
             disabled={getAuthSession().user?.role !== "admin"}
-            onClick={() => {
-              setCreatedServer(null);
-              setIsAddOpen(true);
-            }}
-            className="flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 transition"
+            onClick={() => setIsAddOpen(true)}
+            className="flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 transition disabled:opacity-50"
           >
             <Plus className="h-4 w-4" />
             Tambah Server
@@ -405,9 +375,9 @@ export default function DashboardPage() {
 
       {/* Modal Tambah Server Baru */}
       {isAddOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="text-base font-bold text-white">
                 Daftarkan Server / VM Baru
               </h3>
@@ -419,112 +389,10 @@ export default function DashboardPage() {
               </button>
             </div>
 
-            {!createdServer ? (
-              <form onSubmit={handleCreateServer} className="mt-4 space-y-4">
-                <div>
-                  <label className="block text-xs font-medium text-slate-300">
-                    Nama Server / VM Target
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newServerName}
-                    onChange={(e) => setNewServerName(e.target.value)}
-                    placeholder="Contoh: VM-Ubuntu-Kelompok-01"
-                    className="mt-1.5 block w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-300">
-                    Alamat IP Server
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newServerIp}
-                    onChange={(e) => setNewServerIp(e.target.value)}
-                    placeholder="Contoh: 192.168.1.50 atau 103.150.10.25"
-                    className="mt-1.5 block w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
-                  />
-                </div>
-
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsAddOpen(false)}
-                    className="rounded-xl border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
-                  >
-                    Generate X-Server-Key
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div className="mt-4 space-y-4">
-                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-200">
-                  Server <strong>{createdServer.name}</strong> berhasil didaftarkan! Salin{" "}
-                  <code>X-Server-Key</code> di bawah ini ke dalam file{" "}
-                  <code>agent/config.json</code> di VM Anda.
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-400">
-                    Secret X-Server-Key:
-                  </label>
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <code className="flex-1 overflow-x-auto rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 font-mono text-xs text-emerald-400">
-                      {createdServer.api_key}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={() => copyToClipboard(createdServer.api_key || "")}
-                      className="flex items-center gap-1.5 rounded-xl bg-slate-800 px-3 py-2.5 text-xs font-medium text-white hover:bg-slate-700"
-                    >
-                      {copiedKey ? (
-                        <>
-                          <Check className="h-4 w-4 text-emerald-400" />
-                          Tersalin
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-4 w-4" />
-                          Copy
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-400">
-                    Contoh isi <code>agent/config.json</code>:
-                  </label>
-                  <pre className="mt-1.5 overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 p-3 font-mono text-[11px] text-slate-300">
-{`{
-  "api_url": "http://localhost:8000/api/v1/ingest",
-  "server_key": "${createdServer.api_key}",
-  "interval_seconds": 10
-}`}
-                  </pre>
-                </div>
-
-                <div className="flex justify-end pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsAddOpen(false)}
-                    className="rounded-xl bg-emerald-500 px-5 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
-                  >
-                    Selesai & Tutup
-                  </button>
-                </div>
-              </div>
-            )}
+            <ServerOnboardingPanel
+              onCompleted={loadDashboardData}
+              onClose={() => setIsAddOpen(false)}
+            />
           </div>
         </div>
       )}

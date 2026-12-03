@@ -7,11 +7,13 @@ from sqlalchemy import select
 from app.config import settings
 from app.core.security import get_password_hash, verify_password
 from app.database import AsyncSessionLocal, Base, engine, init_timescaledb, migrate_additive_columns
+import app.models  # noqa: F401
 from app.models.user import User
 from app.routers.alerts import router as alerts_router
 from app.routers.auth import router as auth_router
 from app.routers.ingest import router as ingest_router
 from app.routers.metrics import router as metrics_router
+from app.routers.onboarding import router as onboarding_router
 from app.routers.servers import router as servers_router
 from app.routers.terminal import router as terminal_router
 from app.services.alert_worker import alert_background_loop
@@ -92,6 +94,7 @@ app.add_middleware(
 api_v1 = settings.API_V1_STR
 app.include_router(auth_router, prefix=api_v1)
 app.include_router(servers_router, prefix=api_v1)
+app.include_router(onboarding_router, prefix=api_v1)
 app.include_router(terminal_router, prefix=api_v1)
 app.include_router(ingest_router, prefix=api_v1)
 app.include_router(metrics_router, prefix=api_v1)

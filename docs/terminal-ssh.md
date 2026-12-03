@@ -44,6 +44,8 @@ Uji dengan `sudo nginx -t && sudo systemctl reload nginx`. Arahkan pengguna ke H
 
 ## 2. Aktifkan satu VM
 
+> **Cara otomatis:** Gunakan tab **Pasang Otomatis via SSH** di dashboard saat menambah atau menghubungkan ulang VM untuk mendaftarkan pin host key `terminal-hosts/<UUID_SERVER>` otomatis. Langkah manual di bawah tetap tersedia jika Anda ingin membuat atau memverifikasi file pin secara langsung.
+
 Dari folder deployment, tambahkan `TERMINAL_ORIGIN=https://10.33.109.90` ke .env jika itu alamat HTTPS dashboard, atau gunakan nama domain HTTPS sebenarnya. Nilai kosong menonaktifkan koneksi SSH.
 
 Ambil ID server (UUID) lewat Network pada request metrics di halaman detail. Periksa IP yang tercantum di kartu. Di konsol tepercaya pada VM tujuan, baca `cat /etc/ssh/ssh_host_ed25519_key.pub`. File ini adalah identitas publik mesin. Pengguna tetap memakai password Ubuntu saat login.

@@ -40,7 +40,7 @@ services:
       - "8000:8000"
     volumes:
       - ./backend/app:/app/app
-      - ./terminal-hosts:/etc/netpulse/terminal-hosts:ro
+      - ./terminal-hosts:/etc/netpulse/terminal-hosts
 
 volumes:
   timescale_data:

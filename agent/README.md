@@ -1,6 +1,8 @@
 # Agent NetPulse
 
-Agent Python mengirim CPU, RAM, dan heartbeat ke backend NetPulse. Jalankan satu agent per mesin, dengan server key dari kartu yang didaftarkan untuk mesin itu.
+Agent Python mengirim CPU, RAM, Disk, Network I/O, Uptime, dan Load Average ke backend NetPulse. Jalankan satu agent per mesin, dengan server key dari kartu yang didaftarkan untuk mesin itu.
+
+> **Cara cepat:** Dari dashboard NetPulse (login sebagai `admin`), Anda dapat memasang agent secara otomatis melalui **Pasang Otomatis via SSH** atau menggunakan **Install Cepat 1 Baris** (Linux/Windows) tanpa konfigurasi manual. Langkah di bawah dipakai jika ingin memasang secara manual.
 
 ## Ubuntu
 

@@ -50,7 +50,12 @@ Buka `http://localhost:3000` jika API berjalan di mesin yang sama. Untuk API lai
 
 ## Daftarkan server dan jalankan agent
 
-Login sebagai admin, pilih **Tambah Server**, dan salin server key ke `agent/config.json` milik mesin tersebut. Gunakan URL API pusat dengan path `/api/v1/ingest`. Agent di VPS pusat dapat memakai `http://127.0.0.1:8000/api/v1/ingest`. Panduan [Ubuntu dan Windows](agent/README.md) mencakup cara membuat environment Python dan memverifikasi heartbeat.
+Login sebagai admin, pilih **Tambah Server**, lalu pilih salah satu cara pendaftaran:
+
+1. **Pasang Otomatis via SSH (rekomendasi jika port 22 VM dapat dijangkau backend):** Masukkan nama, IP, username, dan password SSH VM, konfirmasi fingerprint host key, dan backend akan memasang agent sekaligus mendaftarkan pin Terminal SSH secara otomatis. Password SSH hanya dipakai sekali dan tidak disimpan.
+2. **Install Cepat 1 Baris (Linux & Windows / di balik NAT):** Salin perintah `curl` (Ubuntu/Linux) atau `irm` (Windows PowerShell) bertoken satu kali (berlaku 15 menit) dan jalankan di terminal VM target untuk memasang agent, service background, dan pin SSH awal secara otomatis.
+
+Untuk instalasi manual, salin server key ke `agent/config.json` dengan URL API pusat `/api/v1/ingest` dan ikuti panduan [Ubuntu dan Windows](agent/README.md).
 
 ## Terminal SSH
 
