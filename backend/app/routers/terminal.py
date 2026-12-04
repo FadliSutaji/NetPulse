@@ -96,8 +96,12 @@ async def relay(ws, process, deadline):
 
 @router.websocket("/{server_id}")
 async def terminal(ws: WebSocket, server_id: UUID):
-    origin = os.getenv("TERMINAL_ORIGIN", "").rstrip("/")
-    if not origin.startswith("https://") or ws.headers.get("origin") != origin:
+    allowed_origins = {
+        origin.strip().rstrip("/")
+        for origin in os.getenv("TERMINAL_ORIGIN", "").split(",")
+        if origin.strip().startswith("https://")
+    }
+    if ws.headers.get("origin") not in allowed_origins:
         await ws.close(code=1008)
         return
     await ws.accept()
