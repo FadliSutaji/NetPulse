@@ -1,5 +1,10 @@
 # Memasang terminal SSH NetPulse di VPS
 
+Untuk deployment pusat, buka dashboard HTTPS dan arahkan WebSocket `/api/` ke backend di VPS. Backend itu menyambung ke VM tujuan. Satu VPS dapat melayani banyak VM selama port SSH mereka dapat dijangkau dari container backend. Lihat [arsitektur VPS](../README.md#arsitektur-deployment-vps).
+
+`TERMINAL_ORIGIN` menerima satu URL HTTPS atau daftar URL HTTPS yang dipisahkan koma pada backend terbaru. Setiap origin harus cocok dengan alamat browser. Deploy backend yang mendukung daftar sebelum mengisi lebih dari satu alamat.
+
+
 ## Dashboard Vercel dengan satu tunnel per VM
 
 Jalankan dashboard Node dan backend Terminal NetPulse pada setiap VM yang ingin mandiri. Daftarkan mesin itu di database backend lokal, gunakan IP yang bisa dijangkau backend lokal (misalnya `127.0.0.1` jika backend berjalan langsung di host), dan pin host key memakai UUID kartu lokal. Agent monitoring tetap mengirim ke VPS pusat.
