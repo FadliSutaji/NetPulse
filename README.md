@@ -2,6 +2,19 @@
 
 NetPulse memantau CPU, RAM, dan heartbeat server. Dashboard menampilkan riwayat metrik dan peringatan. Admin dapat membuka sesi SSH melalui browser untuk mesin yang sudah dikonfigurasi.
 
+## Deployment VPS yang digunakan pada 4 Desember 2026
+
+Frontend dan backend berjalan pada VPS Ubuntu yang sama. Nginx meneruskan permintaan dashboard di `/` ke `127.0.0.1:3001` (container `netpulse-dashboard-ssh`, port internal 3000) dan permintaan `/api/` ke `127.0.0.1:8000` (container `netpulse-backend`). Proses Node lain juga mendengarkan pada port 3000 host. Konfigurasi Nginx yang diperiksa menggunakan port 3001 untuk dashboard.
+
+| Komponen | Hasil pemeriksaan di VPS |
+|---|---|
+| Dashboard dan API | Halaman utama lewat Nginx dan pemeriksaan kesehatan langsung pada backend sama-sama mengembalikan HTTP 200. |
+| Database | Container `netpulse-db` menggunakan TimescaleDB berbasis PostgreSQL 16 dan berstatus `healthy`. |
+| Agent | Satu proses berjalan dari `/var/www/NetPulse/agent` dalam sesi pengguna. Proses lain di `/opt/netpulse-agent` dikelola oleh `netpulse-agent.service`. Tujuan telemetri masing-masing perlu diperiksa sebelum mengelola kedua proses. |
+| Akses administrasi | Login SSH ke VPS melalui Tailscale berhasil. |
+
+Skema OpenAPI backend memuat `/api/v1/metrics/services`, `/api/v1/metrics/snmp/interfaces`, serta endpoint onboarding untuk token pendaftaran, pemeriksaan SSH, dan provisioning SSH. Pemeriksaan ini memastikan rute tersedia. Pengiriman metrik SNMP dan sesi terminal SSH melalui dashboard VPS masih memerlukan pengujian langsung.
+
 ## Arsitektur
 
 | Komponen | Lokasi | Tugas |
