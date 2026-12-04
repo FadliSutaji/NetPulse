@@ -4,19 +4,21 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Activity,
+  AlertCircle,
+  Eye,
+  EyeOff,
   KeyRound,
   Lock,
-  Sparkles,
   User as UserIcon,
-  AlertCircle,
 } from "lucide-react";
+import AuthLayout from "@/components/AuthLayout";
 import { loginApi } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -27,93 +29,130 @@ export default function LoginPage() {
     try {
       await loginApi(username.trim(), password);
       router.push("/dashboard");
-    } catch (err: any) {
-      setError(err.message || "Gagal melakukan login");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Gagal melakukan login");
     } finally {
       setLoading(false);
     }
   };
 
-
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-slate-950 px-4 py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 shadow-lg shadow-emerald-500/10">
-          <Activity className="h-7 w-7" />
-        </div>
-        <h1 className="mt-4 text-center text-2xl font-bold tracking-tight text-white">
-          Net<span className="text-emerald-400">Pulse</span> Cloud Monitoring
-        </h1>
-        <p className="mt-1.5 text-center text-sm text-slate-400">
-          Server Observability, TimescaleDB Telemetry & Telegram Alerting
-        </p>
-      </div>
-
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="rounded-2xl border border-slate-800/90 bg-slate-900/70 px-6 py-8 shadow-2xl backdrop-blur-sm sm:px-8">
-          {error && (
-            <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs text-rose-200">
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-slate-300">
-                Username
-              </label>
-              <div className="relative mt-1.5">
-                <UserIcon className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-slate-500" />
-                <input
-                  type="text"
-                  required
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="admin"
-                  className="block w-full rounded-xl border border-slate-700/80 bg-slate-950/90 py-2.5 pl-10 pr-3.5 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-slate-300">
-                Password
-              </label>
-              <div className="relative mt-1.5">
-                <Lock className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-slate-500" />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="block w-full rounded-xl border border-slate-700/80 bg-slate-950/90 py-2.5 pl-10 pr-3.5 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 disabled:opacity-50 transition"
-            >
-              <KeyRound className="h-4 w-4" />
-              {loading ? "Memverifikasi..." : "Masuk ke Dashboard"}
-            </button>
-          </form>
-
-          <p className="mt-6 text-center text-xs text-slate-400">
-            Belum punya akun operator tambahan?{" "}
-            <Link
-              href="/register"
-              className="font-semibold text-emerald-400 hover:text-emerald-300"
-            >
-              Daftar Akun Baru
-            </Link>
+    <AuthLayout
+      badgeText="Server Observability Platform"
+      title="Observabilitas Server & Otomasi Infrastruktur Terpusat"
+      subtitle="Pantau CPU, RAM, Disk, Network I/O, pasang agent otomatis lewat SSH, dan kelola peringatan real-time dari satu ruang kerja."
+    >
+      <div className="mx-auto w-full max-w-md">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight text-np-ink">
+            Masuk ke NetPulse
+          </h2>
+          <p className="mt-1.5 text-sm text-np-muted">
+            Gunakan akun operator atau admin untuk mengelola fleet server Anda.
           </p>
         </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="mt-5 flex items-start gap-2.5 rounded-xl border border-rose-300 bg-rose-50 p-3.5 text-xs text-rose-800"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+          <div>
+            <label
+              htmlFor="login-username"
+              className="block text-xs font-semibold uppercase tracking-wider text-np-ink"
+            >
+              Username
+            </label>
+            <div className="relative mt-1.5">
+              <UserIcon
+                className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-np-muted"
+                aria-hidden="true"
+              />
+              <input
+                id="login-username"
+                name="username"
+                type="text"
+                required
+                autoComplete="username"
+                spellCheck={false}
+                autoCapitalize="none"
+                autoCorrect="off"
+                enterKeyHint="next"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="admin"
+                className="block w-full rounded-xl border border-np-line bg-np-surface py-2.5 pl-10 pr-3.5 text-sm text-np-ink placeholder:text-neutral-400 focus:border-np-ink focus:bg-np-paper focus:outline-none transition"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="login-password"
+              className="block text-xs font-semibold uppercase tracking-wider text-np-ink"
+            >
+              Password
+            </label>
+            <div className="relative mt-1.5">
+              <Lock
+                className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-np-muted"
+                aria-hidden="true"
+              />
+              <input
+                id="login-password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                required
+                autoComplete="current-password"
+                enterKeyHint="done"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="block w-full rounded-xl border border-np-line bg-np-surface py-2.5 pl-10 pr-11 text-sm text-np-ink placeholder:text-neutral-400 focus:border-np-ink focus:bg-np-paper focus:outline-none transition"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+                aria-pressed={showPassword}
+                className="absolute right-2.5 top-2 rounded-lg p-1.5 text-np-muted hover:bg-np-cream hover:text-np-ink transition"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-np-ink px-4 py-2.5 text-sm font-semibold text-np-paper shadow-sm hover:bg-neutral-800 disabled:opacity-50 transition"
+          >
+            <KeyRound className="h-4 w-4" aria-hidden="true" />
+            {loading ? "Memverifikasi..." : "Masuk ke Dashboard"}
+          </button>
+        </form>
+
+        <p className="mt-6 text-center text-xs text-np-muted">
+          Belum punya akun operator tambahan?{" "}
+          <Link
+            href="/register"
+            className="font-semibold text-np-ink underline underline-offset-4 hover:text-neutral-600"
+          >
+            Daftar Akun Baru
+          </Link>
+        </p>
       </div>
-    </div>
+    </AuthLayout>
   );
 }

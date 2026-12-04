@@ -3,25 +3,41 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
+  --np-ink: #1f1f1f;
+  --np-cream: #f6f7ed;
+  --np-surface: #f4f4f4;
+  --np-paper: #ffffff;
+  --np-line: #e5e6df;
 }
 
 body {
-  @apply bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200;
+  background-color: var(--np-paper);
+  color: var(--np-ink);
+  @apply antialiased selection:bg-[#1f1f1f] selection:text-[#f6f7ed];
 }
 
-/* Custom scrollbar for dark mode */
+/* Custom scrollbar for light editorial theme */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #0f172a;
+  background: #f4f4f4;
 }
 ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #ccccc4;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #9e9e96;
+}
+
+.np-stripe-bar {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #cfd1c4 0 3px,
+    transparent 3px 6px
+  );
+  background-color: #eceee2;
 }
