@@ -4,18 +4,21 @@ NetPulse memantau CPU, RAM, dan heartbeat server. Dashboard menampilkan riwayat 
 
 ## Deployment VPS yang digunakan pada 4 Desember 2026
 
-Frontend dan backend berjalan pada VPS Ubuntu yang sama. Nginx meneruskan permintaan dashboard di `/` ke `127.0.0.1:3001` (container `netpulse-dashboard-ssh`, port internal 3000) dan permintaan `/api/` ke `127.0.0.1:8000` (container `netpulse-backend`). Proses Node lain juga mendengarkan pada port 3000 host. Konfigurasi Nginx yang diperiksa menggunakan port 3001 untuk dashboard.
+Dashboard, API, dan database berjalan pada satu VPS Ubuntu. Nginx menjadi pintu masuk untuk dashboard dan API.
 
-| Komponen | Hasil pemeriksaan di VPS |
+| Komponen | Konfigurasi VPS yang terverifikasi |
 |---|---|
-| Dashboard dan API | Halaman utama lewat Nginx dan pemeriksaan kesehatan langsung pada backend sama-sama mengembalikan HTTP 200. |
-| Database | Container `netpulse-db` menggunakan TimescaleDB berbasis PostgreSQL 16 dan berstatus `healthy`. |
-| Agent | Satu proses berjalan dari `/var/www/NetPulse/agent` dalam sesi pengguna. Proses lain di `/opt/netpulse-agent` dikelola oleh `netpulse-agent.service`. Tujuan telemetri masing-masing perlu diperiksa sebelum mengelola kedua proses. |
+| Dashboard Next.js | Nginx meneruskan `/` ke `127.0.0.1:3001`. Port itu terhubung ke port internal 3000 pada container `netpulse-dashboard-ssh`. Halaman utama lewat Nginx merespons HTTP 200. |
+| API FastAPI | Nginx meneruskan `/api/` ke `127.0.0.1:8000`, tempat container `netpulse-backend` melayani API. Pemeriksaan kesehatan langsung merespons HTTP 200. |
+| Database | Container `netpulse-db` menjalankan TimescaleDB berbasis PostgreSQL 16 dan berstatus `healthy` saat diperiksa. |
+| Agent | Ada dua proses. Agent di `/opt/netpulse-agent` dikelola oleh `netpulse-agent.service`. Agent di `/var/www/NetPulse/agent` berjalan dalam sesi pengguna. Tujuan telemetri masing-masing belum diperiksa. |
 | Akses administrasi | Login SSH ke VPS melalui Tailscale berhasil. |
 
-Skema OpenAPI backend memuat `/api/v1/metrics/services`, `/api/v1/metrics/snmp/interfaces`, serta endpoint onboarding untuk token pendaftaran, pemeriksaan SSH, dan provisioning SSH. Pemeriksaan ini memastikan rute tersedia. Pengiriman metrik SNMP dan sesi terminal SSH melalui dashboard VPS masih memerlukan pengujian langsung.
+OpenAPI pada backend aktif mencantumkan rute metrik layanan, metrik antarmuka SNMP, token pendaftaran VM, pemeriksaan SSH, dan provisioning SSH. Pengiriman metrik SNMP dan sesi terminal SSH dari dashboard VPS masih memerlukan pengujian langsung.
 
-Source backend pada snapshot ini berasal dari 33 modul Python di container aktif (image ID diawali `4665d52e92f0`). Dua file berbeda dari salinan host setelah normalisasi akhir baris, yaitu `app/config.py` dan `app/routers/metrics.py`. Snapshot memakai versi container untuk keduanya. Tes onboarding berasal dari folder backend di host. Kedua kandidat source frontend pada host belum terverifikasi terhadap build dashboard yang berjalan (image ID diawali `f8dfb6ae1d42`).
+Semua 33 modul Python dari snapshot container backend aktif (image `4665d52e92f0`) serta `agent.py` dan `requirements.txt` dari `/var/www/NetPulse/agent` cocok dengan `main` setelah [PR #1](https://github.com/FadliSutaji/NetPulse/pull/1) digabung. Dashboard aktif memakai image `f8dfb6ae1d42` dengan Next.js build ID `N6cBjrfBK-tjm8FBWwBzR`. Commit source untuk image dashboard tersebut belum teridentifikasi.
+
+Bagian berikut menjelaskan pilihan arsitektur dan cara instalasi NetPulse, termasuk deployment melalui Vercel dan Cloudflare Tunnel.
 
 ## Arsitektur
 
