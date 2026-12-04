@@ -16,7 +16,7 @@ Dashboard, API, dan database berjalan pada satu VPS Ubuntu. Nginx menjadi pintu 
 
 OpenAPI pada backend aktif mencantumkan rute metrik layanan, metrik antarmuka SNMP, token pendaftaran VM, pemeriksaan SSH, dan provisioning SSH. Pengiriman metrik SNMP dan sesi terminal SSH dari dashboard VPS masih memerlukan pengujian langsung.
 
-Semua 33 modul Python dari snapshot container backend aktif (image `4665d52e92f0`) serta `agent.py` dan `requirements.txt` dari `/var/www/NetPulse/agent` cocok dengan `main` setelah [PR #1](https://github.com/FadliSutaji/NetPulse/pull/1) digabung. Dashboard aktif memakai image `f8dfb6ae1d42` dengan Next.js build ID `N6cBjrfBK-tjm8FBWwBzR`. Commit source untuk image dashboard tersebut belum teridentifikasi.
+Semua 33 modul Python dari snapshot container backend aktif (image `4665d52e92f0`) serta `agent.py` dan `requirements.txt` dari `/var/www/NetPulse/agent` cocok dengan `main` setelah [PR #1](https://github.com/FadliSutaji/NetPulse/pull/1) digabung. Dashboard aktif memakai image `f8dfb6ae1d42` dengan Next.js build ID `N6cBjrfBK-tjm8FBWwBzR`. Pencarian gabungan pada build aktif menemukan kecocokan dengan setidaknya satu dari dua penanda frontend di branch [`feature/easy-vm-onboarding`](https://github.com/FadliSutaji/NetPulse/tree/feature/easy-vm-onboarding/frontend), yaitu teks `Direktori Terminal SSH` atau rute `/onboarding/ssh/probe`. Branch itu merupakan kandidat source frontend. Commit yang menghasilkan image aktif belum teridentifikasi.
 
 Bagian berikut menjelaskan pilihan arsitektur dan cara instalasi NetPulse, termasuk deployment melalui Vercel dan Cloudflare Tunnel.
 
