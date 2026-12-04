@@ -9,9 +9,18 @@ from app.core.security import generate_server_api_key
 from app.database import get_db
 from app.models.server import Server
 from app.models.user import User
+from app.routers import terminal
 from app.schemas.server import ServerCreate, ServerResponse, ServerThresholdUpdate, ServerWithKeyResponse
 
 router = APIRouter(prefix="/servers", tags=["Servers"])
+
+
+def attach_ssh_pin_status(server: Server) -> Server:
+    """Annotate whether the server already has a pinned SSH host key file."""
+    server.ssh_host_pinned = bool(
+        server.ip_address and (terminal.host_directory / str(server.id)).is_file()
+    )
+    return server
 
 
 @router.get("", response_model=List[ServerResponse])
@@ -21,7 +30,8 @@ async def list_servers(
 ):
     """Menampilkan seluruh server yang terdaftar di NetPulse."""
     result = await db.execute(select(Server).order_by(Server.created_at.desc()))
-    return result.scalars().all()
+    servers = result.scalars().all()
+    return [attach_ssh_pin_status(srv) for srv in servers]
 
 
 @router.post("", response_model=ServerWithKeyResponse, status_code=status.HTTP_201_CREATED)
@@ -43,7 +53,7 @@ async def create_server(
     db.add(new_server)
     await db.commit()
     await db.refresh(new_server)
-    return new_server
+    return attach_ssh_pin_status(new_server)
 
 
 @router.patch("/{server_id}/thresholds", response_model=ServerResponse)
@@ -63,7 +73,7 @@ async def update_server_thresholds(
     server.disk_threshold = thresholds.disk_threshold
     await db.commit()
     await db.refresh(server)
-    return server
+    return attach_ssh_pin_status(server)
 
 
 @router.delete("/{server_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -82,4 +92,10 @@ async def delete_server(
         )
     await db.delete(server)
     await db.commit()
+    pin_path = terminal.host_directory / str(server_id)
+    try:
+        if pin_path.is_file():
+            pin_path.unlink()
+    except OSError:
+        pass
     return None

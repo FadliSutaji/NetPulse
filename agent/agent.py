@@ -32,13 +32,20 @@ def _counter_rates(name: str, read_total: int, write_total: int, now: float) -> 
     return max(0, read_total - old_read) / elapsed, max(0, write_total - old_write) / elapsed
 
 
-def load_config(config_path: str = "config.json") -> dict:
-    if not os.path.exists(config_path):
-        logger.error(f"Berkas konfigurasi '{config_path}' tidak ditemukan!")
+def load_config(config_path: str | None = None) -> dict:
+    resolved_path = config_path or os.environ.get("NETPULSE_AGENT_CONFIG")
+    if not resolved_path:
+        if os.path.exists("config.json"):
+            resolved_path = "config.json"
+        else:
+            resolved_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
+
+    if not os.path.exists(resolved_path):
+        logger.error(f"Berkas konfigurasi '{resolved_path}' tidak ditemukan!")
         logger.info("Silakan salin 'config.json.example' menjadi 'config.json' dan isi API Key Anda.")
         sys.exit(1)
 
-    with open(config_path, "r", encoding="utf-8") as f:
+    with open(resolved_path, "r", encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -47,7 +54,7 @@ def collect_metrics() -> dict:
     cpu_percent = psutil.cpu_percent(interval=1)
     cpu_cores = psutil.cpu_count(logical=True) or 1
     mem = psutil.virtual_memory()
-    disk = psutil.disk_usage("/")
+    disk = psutil.disk_usage(os.path.abspath(os.sep))
     now = time.monotonic()
 
     disk_io = psutil.disk_io_counters()
@@ -132,6 +139,7 @@ def send_telemetry(client: httpx.Client, url: str, key: str, payload: dict) -> b
 def main():
     logger.info("Memulai NetPulse Monitoring Agent...")
     config = load_config()
+    run_once = "--once" in sys.argv[1:]
 
     api_url = config.get("api_url", "http://localhost:8000/api/v1/ingest")
     server_key = config.get("server_key", "")
@@ -155,12 +163,16 @@ def main():
                 if config.get("force_high_ram") is not None:
                     data["metrics"]["memory"]["percent"] = float(config["force_high_ram"])
 
-                send_telemetry(client, api_url, server_key, data)
+                ok = send_telemetry(client, api_url, server_key, data)
+                if run_once:
+                    sys.exit(0 if ok else 1)
             except KeyboardInterrupt:
                 logger.info("Agen dihentikan oleh pengguna.")
                 break
             except Exception as e:
                 logger.exception(f"Terjadi kesalahan tak terduga: {e}")
+                if run_once:
+                    sys.exit(1)
 
             time.sleep(interval)
 
