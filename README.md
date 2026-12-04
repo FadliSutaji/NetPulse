@@ -15,6 +15,8 @@ Frontend dan backend berjalan pada VPS Ubuntu yang sama. Nginx meneruskan permin
 
 Skema OpenAPI backend memuat `/api/v1/metrics/services`, `/api/v1/metrics/snmp/interfaces`, serta endpoint onboarding untuk token pendaftaran, pemeriksaan SSH, dan provisioning SSH. Pemeriksaan ini memastikan rute tersedia. Pengiriman metrik SNMP dan sesi terminal SSH melalui dashboard VPS masih memerlukan pengujian langsung.
 
+Source backend pada snapshot ini berasal dari 33 modul Python di container aktif (image ID diawali `4665d52e92f0`). Dua file berbeda dari salinan host setelah normalisasi akhir baris, yaitu `app/config.py` dan `app/routers/metrics.py`. Snapshot memakai versi container untuk keduanya. Tes onboarding berasal dari folder backend di host. Kedua kandidat source frontend pada host belum terverifikasi terhadap build dashboard yang berjalan (image ID diawali `f8dfb6ae1d42`).
+
 ## Arsitektur
 
 | Komponen | Lokasi | Tugas |

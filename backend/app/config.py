@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     API_V1_STR: str = "/api/v1"
     SECRET_KEY: str = Field(min_length=32)
     BOOTSTRAP_ADMIN_PASSWORD: str = ""
+    PROMETHEUS_URL: str = "http://172.18.0.1:9090"
 
     @field_validator("SECRET_KEY")
     @classmethod

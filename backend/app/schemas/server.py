@@ -26,6 +26,7 @@ class ServerResponse(BaseModel):
     cpu_threshold: float = 85.0
     ram_threshold: float = 90.0
     disk_threshold: float = 90.0
+    ssh_host_pinned: bool = False
     last_seen_at: Optional[datetime] = None
     created_at: Optional[datetime] = None
 

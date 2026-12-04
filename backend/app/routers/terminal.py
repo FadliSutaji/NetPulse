@@ -18,11 +18,20 @@ from app.core.deps import get_current_user, require_admin
 from app.database import AsyncSessionLocal
 from app.models.server import Server
 
+def _default_host_directory() -> Path:
+    configured = os.getenv("TERMINAL_HOSTS_DIR")
+    if configured:
+        return Path(configured)
+    if os.name != "nt" and (Path("/etc/netpulse").exists() or Path(__file__).resolve().parents[2].name != "backend"):
+        return Path("/etc/netpulse/terminal-hosts")
+    return Path(__file__).resolve().parents[3] / "terminal-hosts"
+
+
 router = APIRouter(prefix="/terminal")
 active = defaultdict(int)
 attempts = defaultdict(deque)
 assets = Path(__file__).resolve().parent.parent / "terminal_ui"
-host_directory = Path(os.getenv("TERMINAL_HOSTS_DIR", "/etc/netpulse/terminal-hosts"))
+host_directory = _default_host_directory()
 vendor_assets = Path(os.getenv("TERMINAL_ASSETS_DIR", "/opt/netpulse-terminal"))
 
 
